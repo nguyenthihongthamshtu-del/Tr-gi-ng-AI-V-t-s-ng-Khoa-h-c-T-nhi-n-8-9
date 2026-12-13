@@ -1,0 +1,250 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL HELPERS ====================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'Nguyenthihongtham.SHTU@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidGrade(g) {
+      return g is int && (g == 8 || g == 9);
+    }
+
+    // ==================== ENTITY VALIDATION BLUEPRINTS ====================
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role == 'admin'
+        && data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidLesson(data) {
+      return data.keys().hasAll(['id', 'grade', 'chapter', 'lessonNumber', 'title', 'summary', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'grade', 'chapter', 'lessonNumber', 'title', 'summary', 'theorySections', 'imageUrl', 'imageCaption', 'videoUrl', 'mindMap', 'glossary', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidGrade(data.grade)
+        && data.chapter is string && data.chapter.size() >= 2 && data.chapter.size() <= 200
+        && data.lessonNumber is int && data.lessonNumber >= 1 && data.lessonNumber <= 100
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 240
+        && data.summary is string && data.summary.size() <= 2000
+        && (!('theorySections' in data) || (data.theorySections is list && data.theorySections.size() <= 20))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500))
+        && (!('imageCaption' in data) || (data.imageCaption is string && data.imageCaption.size() <= 300))
+        && (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 500))
+        && (!('mindMap' in data) || (data.mindMap is list && data.mindMap.size() <= 20))
+        && (!('glossary' in data) || (data.glossary is list && data.glossary.size() <= 40))
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidStudyMaterial(data) {
+      return data.keys().hasAll(['id', 'grade', 'title', 'type', 'createdAt'])
+        && data.keys().hasOnly(['id', 'grade', 'lessonId', 'title', 'description', 'type', 'content', 'fileUrl', 'fileName', 'createdAt'])
+        && isValidId(data.id)
+        && isValidGrade(data.grade)
+        && (!('lessonId' in data) || isValidId(data.lessonId))
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 240
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
+        && data.type in ['Tóm tắt kiến thức', 'Phiếu bài tập', 'Đề cương ôn tập', 'Tệp đính kèm']
+        && (!('content' in data) || (data.content is string && data.content.size() <= 12000))
+        && (!('fileUrl' in data) || (data.fileUrl is string && data.fileUrl.size() <= 1000))
+        && (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 255))
+        && data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidQuestion(data) {
+      return data.keys().hasAll(['id', 'grade', 'lessonId', 'type', 'prompt', 'correctAnswer', 'difficulty'])
+        && data.keys().hasOnly(['id', 'grade', 'lessonId', 'type', 'prompt', 'options', 'correctAnswer', 'explanation', 'difficulty'])
+        && isValidId(data.id)
+        && isValidGrade(data.grade)
+        && isValidId(data.lessonId)
+        && data.type in ['mcq', 'true_false', 'short_answer', 'essay']
+        && data.prompt is string && data.prompt.size() >= 4 && data.prompt.size() <= 2000
+        && (!('options' in data) || (data.options is list && data.options.size() <= 4 && (data.options.size() == 0 || data.options[0] is string)))
+        && data.correctAnswer is string && data.correctAnswer.size() >= 1 && data.correctAnswer.size() <= 2000
+        && (!('explanation' in data) || (data.explanation is string && data.explanation.size() <= 3000))
+        && data.difficulty in ['Nhận biết', 'Thông hiểu', 'Vận dụng'];
+    }
+
+    function isValidExam(data) {
+      return data.keys().hasAll(['id', 'title', 'grade', 'classLabel', 'durationMinutes', 'questionIds', 'isPublished', 'createdAt'])
+        && data.keys().hasOnly(['id', 'title', 'grade', 'classLabel', 'durationMinutes', 'questionIds', 'isPublished', 'createdAt'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 240
+        && isValidGrade(data.grade)
+        && data.classLabel is string && data.classLabel.size() >= 1 && data.classLabel.size() <= 120
+        && data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 90
+        && data.questionIds is list && data.questionIds.size() >= 1 && data.questionIds.size() <= 60 && data.questionIds[0] is string
+        && data.isPublished is bool
+        && data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidStudentRecord(data) {
+      return data.keys().hasAll(['id', 'studentCode', 'fullName', 'grade', 'aiQuestionCount', 'practiceCount', 'examCount', 'lastActiveAt'])
+        && data.keys().hasOnly(['id', 'studentCode', 'fullName', 'normalizedName', 'grade', 'classRoom', 'aiQuestionCount', 'completedLessonIds', 'practiceCount', 'examCount', 'averageScore', 'weakTopics', 'createdAt', 'lastActiveAt'])
+        && isValidId(data.id)
+        && data.studentCode is string && data.studentCode.size() >= 4 && data.studentCode.size() <= 32
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80
+        && (!('normalizedName' in data) || (data.normalizedName is string && data.normalizedName.size() <= 80))
+        && isValidGrade(data.grade)
+        && (!('classRoom' in data) || (data.classRoom is string && data.classRoom.size() <= 24))
+        && data.aiQuestionCount is int && data.aiQuestionCount >= 0
+        && (!('completedLessonIds' in data) || (data.completedLessonIds is list && data.completedLessonIds.size() <= 200))
+        && data.practiceCount is int && data.practiceCount >= 0
+        && data.examCount is int && data.examCount >= 0
+        && (!('averageScore' in data) || data.averageScore == null || (data.averageScore is number && data.averageScore >= 0 && data.averageScore <= 10))
+        && (!('weakTopics' in data) || (data.weakTopics is list && data.weakTopics.size() <= 20))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64))
+        && data.lastActiveAt is string && data.lastActiveAt.size() <= 64;
+    }
+
+    function isValidExamSubmission(data) {
+      return data.keys().hasAll(['id', 'examId', 'studentId', 'studentName', 'grade', 'score', 'submittedAt'])
+        && data.keys().hasOnly(['id', 'examId', 'examTitle', 'studentId', 'studentName', 'grade', 'score', 'objectiveScore', 'maxScore', 'answers', 'teacherComment', 'submittedAt'])
+        && isValidId(data.id)
+        && isValidId(data.examId)
+        && (!('examTitle' in data) || (data.examTitle is string && data.examTitle.size() <= 240))
+        && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 80
+        && isValidGrade(data.grade)
+        && data.score is number && data.score >= 0 && data.score <= 10
+        && (!('objectiveScore' in data) || (data.objectiveScore is number && data.objectiveScore >= 0 && data.objectiveScore <= 10))
+        && (!('maxScore' in data) || (data.maxScore is number && data.maxScore == 10))
+        && (!('answers' in data) || (data.answers is list && data.answers.size() <= 60))
+        && (!('teacherComment' in data) || (data.teacherComment is string && data.teacherComment.size() <= 1000))
+        && data.submittedAt is string && data.submittedAt.size() <= 64;
+    }
+
+    function isValidAiReport(data) {
+      return data.keys().hasAll(['id', 'studentId', 'grade', 'reason', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'studentId', 'studentName', 'grade', 'persona', 'mode', 'studentQuestion', 'aiResponse', 'reason', 'status', 'teacherCorrection', 'createdAt', 'resolvedAt'])
+        && isValidId(data.id)
+        && isValidId(data.studentId)
+        && (!('studentName' in data) || (data.studentName is string && data.studentName.size() <= 80))
+        && isValidGrade(data.grade)
+        && (!('persona' in data) || data.persona == 'co_ai')
+        && (!('mode' in data) || data.mode in ['tutor', 'quick_grade'])
+        && (!('studentQuestion' in data) || (data.studentQuestion is string && data.studentQuestion.size() <= 2000))
+        && (!('aiResponse' in data) || (data.aiResponse is string && data.aiResponse.size() <= 6000))
+        && data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 500
+        && data.status in ['pending', 'resolved', 'dismissed']
+        && (!('teacherCorrection' in data) || (data.teacherCorrection is string && data.teacherCorrection.size() <= 2000))
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && (!('resolvedAt' in data) || (data.resolvedAt is string && data.resolvedAt.size() <= 64));
+    }
+
+    function isValidAiConfig(data) {
+      return data.keys().hasAll(['coAiPrompt', 'strictScopeGuard', 'allowImageAnalysis', 'modelName'])
+        && data.keys().hasOnly(['coAiPrompt', 'strictScopeGuard', 'allowImageAnalysis', 'modelName'])
+        && data.coAiPrompt is string && data.coAiPrompt.size() >= 4 && data.coAiPrompt.size() <= 2000
+        && data.strictScopeGuard is bool
+        && data.allowImageAnalysis is bool
+        && data.modelName is string && data.modelName.size() >= 4 && data.modelName.size() <= 100;
+    }
+
+    // ==================== COLLECTION RULES ====================
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminId));
+      allow list: if isAdmin();
+      allow create, update: if isValidId(adminId) && isAdmin() && isValidAdminUser(incoming());
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    match /lessons/{lessonId} {
+      allow get: if isValidId(lessonId);
+      allow list: if true;
+      allow create: if isValidId(lessonId) && isAdmin() && isValidLesson(incoming()) && incoming().id == lessonId;
+      allow update: if isValidId(lessonId) && isAdmin() && isValidLesson(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(lessonId) && isAdmin();
+    }
+
+    match /materials/{materialId} {
+      allow get: if isValidId(materialId);
+      allow list: if true;
+      allow create: if isValidId(materialId) && isAdmin() && isValidStudyMaterial(incoming()) && incoming().id == materialId;
+      allow update: if isValidId(materialId) && isAdmin() && isValidStudyMaterial(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(materialId) && isAdmin();
+    }
+
+    match /questions/{questionId} {
+      allow get: if isValidId(questionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(questionId) && isAdmin() && isValidQuestion(incoming()) && incoming().id == questionId;
+      allow update: if isValidId(questionId) && isAdmin() && isValidQuestion(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(questionId) && isAdmin();
+    }
+
+    match /exams/{examId} {
+      allow get: if isValidId(examId) && (isAdmin() || existing().isPublished == true);
+      allow list: if isAdmin() || resource.data.isPublished == true;
+      allow create: if isValidId(examId) && isAdmin() && isValidExam(incoming()) && incoming().id == examId;
+      allow update: if isValidId(examId) && isAdmin() && isValidExam(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(examId) && isAdmin();
+    }
+
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(studentId) && isAdmin() && isValidStudentRecord(incoming()) && incoming().id == studentId;
+      allow update: if isValidId(studentId) && isAdmin() && isValidStudentRecord(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(studentId) && isAdmin();
+    }
+
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(submissionId) && isAdmin() && isValidExamSubmission(incoming()) && incoming().id == submissionId;
+      allow update: if isValidId(submissionId) && isAdmin() && isValidExamSubmission(incoming()) && incoming().id == existing().id && incoming().studentId == existing().studentId;
+      allow delete: if isValidId(submissionId) && isAdmin();
+    }
+
+    match /aiReports/{reportId} {
+      allow get: if isValidId(reportId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(reportId) && isAdmin() && isValidAiReport(incoming()) && incoming().id == reportId;
+      allow update: if isValidId(reportId) && isAdmin() && isValidAiReport(incoming()) && incoming().id == existing().id && incoming().studentId == existing().studentId && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    match /config/{configId} {
+      allow get: if isValidId(configId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(configId) && isAdmin() && isValidAiConfig(incoming());
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+  }
+}

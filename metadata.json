@@ -1,0 +1,6 @@
+{
+  "name": "Trợ giảng AI Vật sống – KHTN THCS Hiệp Phước",
+  "description": "Hệ thống học tập và trợ giảng AI môn Khoa học Tự nhiên 8 & 9 – Phần Vật sống (GDPT 2018, Kết nối tri thức với cuộc sống) Trường THCS Hiệp Phước.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized teacher administrator account record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "Lesson": {
+      "title": "Lesson",
+      "description": "Grade 8 or 9 Biology (Vat song) lesson content following GDPT 2018.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grade": { "type": "integer" },
+        "chapter": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "lessonNumber": { "type": "integer" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "videoUrl": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "grade", "chapter", "lessonNumber", "title", "summary", "updatedAt"]
+    },
+    "StudyMaterial": {
+      "title": "StudyMaterial",
+      "description": "Teacher-published revision document or Firebase Storage file link.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grade": { "type": "integer" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "type": {
+          "type": "string",
+          "enum": ["Tóm tắt kiến thức", "Phiếu bài tập", "Đề cương ôn tập", "Tệp đính kèm"]
+        },
+        "content": { "type": "string", "maxLength": 12000 },
+        "fileUrl": { "type": "string", "maxLength": 1000 },
+        "fileName": { "type": "string", "maxLength": 255 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "grade", "title", "type", "createdAt"]
+    },
+    "Question": {
+      "title": "Question",
+      "description": "Question bank entry for Biology Grade 8 and 9.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grade": { "type": "integer" },
+        "lessonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["mcq", "true_false", "short_answer", "essay"] },
+        "prompt": { "type": "string", "minLength": 4, "maxLength": 2000 },
+        "correctAnswer": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "explanation": { "type": "string", "maxLength": 3000 },
+        "difficulty": { "type": "string", "enum": ["Nhận biết", "Thông hiểu", "Vận dụng"] }
+      },
+      "required": ["id", "grade", "lessonId", "type", "prompt", "correctAnswer", "difficulty"]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "Timed Grade 8 or 9 Biology assessment exam.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "grade": { "type": "integer" },
+        "classLabel": { "type": "string", "maxLength": 120 },
+        "durationMinutes": { "type": "integer" },
+        "questionIds": { "type": "array" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "title", "grade", "classLabel", "durationMinutes", "questionIds", "isPublished", "createdAt"]
+    },
+    "StudentRecord": {
+      "title": "StudentRecord",
+      "description": "Private student learning progress record isolated from other students.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentCode": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "grade": { "type": "integer" },
+        "aiQuestionCount": { "type": "integer" },
+        "practiceCount": { "type": "integer" },
+        "examCount": { "type": "integer" },
+        "lastActiveAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "studentCode", "fullName", "grade", "aiQuestionCount", "practiceCount", "examCount", "lastActiveAt"]
+    },
+    "ExamSubmission": {
+      "title": "ExamSubmission",
+      "description": "Student exam submission and teacher feedback.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "examId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "grade": { "type": "integer" },
+        "score": { "type": "number" },
+        "teacherComment": { "type": "string", "maxLength": 1000 },
+        "submittedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "examId", "studentId", "studentName", "grade", "score", "submittedAt"]
+    },
+    "AiReport": {
+      "title": "AiReport",
+      "description": "Flagged AI response awaiting teacher moderation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grade": { "type": "integer" },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "resolved", "dismissed"] },
+        "teacherCorrection": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "studentId", "grade", "reason", "status", "createdAt"]
+    },
+    "AiConfig": {
+      "title": "AiConfig",
+      "description": "Global AI tutor persona and scope configuration.",
+      "type": "object",
+      "properties": {
+        "coAiPrompt": { "type": "string", "minLength": 4, "maxLength": 2000 },
+        "strictScopeGuard": { "type": "boolean" },
+        "allowImageAnalysis": { "type": "boolean" },
+        "modelName": { "type": "string", "minLength": 4, "maxLength": 100 }
+      },
+      "required": ["coAiPrompt", "strictScopeGuard", "allowImageAnalysis", "modelName"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Verified administrator role records."
+    },
+    "/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/Lesson" },
+      "description": "Public Grade 8 and Grade 9 Biology lessons."
+    },
+    "/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/StudyMaterial" },
+      "description": "Public study guides and materials."
+    },
+    "/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/Question" },
+      "description": "Protected question bank with answer keys (admin-managed)."
+    },
+    "/exams/{examId}": {
+      "schema": { "$ref": "#/entities/Exam" },
+      "description": "Exam definitions (published exams readable, admin-managed)."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentRecord" },
+      "description": "Private student profiles and learning progress (strictly admin-only in Firestore)."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/ExamSubmission" },
+      "description": "Private student exam submissions (strictly admin-only in Firestore)."
+    },
+    "/aiReports/{reportId}": {
+      "schema": { "$ref": "#/entities/AiReport" },
+      "description": "Student-flagged AI answers for teacher moderation."
+    },
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/AiConfig" },
+      "description": "AI tutor persona configuration."
+    }
+  }
+}
